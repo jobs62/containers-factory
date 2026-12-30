@@ -27,31 +27,39 @@ jobs:
       matrix: ${{ steps.set.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - id: set
+        shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           if [ -n "${{ github.event.inputs.image }}" ]; then
             dirs="images/${{ github.event.inputs.image }}"
           else
             dirs=$(find images -mindepth 1 -maxdepth 1 -type d)
           fi
-          # push/PR: only images whose files changed in this ref update
-          # (empty `before` on PRs/first push → build all, skip the filter)
+          # Only pushes with a previous commit are filtered by changed paths.
           if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
             before="${{ github.event.before }}"
             if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ]; then
-              changed=$(git diff --name-only "$before" "${{ github.sha }}" | grep '^images/' | cut -d/ -f2 | sort -u || true)
+              changed=$(git diff --name-only --no-renames "$before" "$GITHUB_SHA" -- images/ | cut -d/ -f2)
               filtered=""
               for d in $dirs; do
                 name=$(basename "$d")
-                if echo "$changed" | grep -qx "$name"; then
+                if grep -Fxq -- "$name" <<< "$changed"; then
                   filtered="$filtered $d"
                 fi
               done
-              dirs=$(echo $filtered)
+              dirs="$filtered"
             fi
           fi
-          json=$(for d in $dirs; do [ -f "$d/Dockerfile" ] && basename "$d"; done | jq -R . | jq -sc .)
+          json=$(
+            for d in $dirs; do
+              if [ -f "$d/Dockerfile" ]; then
+                basename "$d"
+              fi
+            done | jq -R . | jq -sc .
+          )
           echo "matrix={\"image\":$json}" >> "$GITHUB_OUTPUT"
           echo "discovered: $json"
 

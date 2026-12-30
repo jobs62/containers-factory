@@ -18,9 +18,10 @@ images/
 
 ## Workflow behavior
 
-- **push / PR touching `images/**`**: builds only images whose files changed
-  (path filter + `git diff` between `before` and the pushed sha). PRs build
-  without pushing (validation); merges to `main` push.
+- **push to `main`**: publishes images changed between the previous and pushed
+  commits. The first push builds all images. If Git cannot compare the commits,
+  discovery fails instead of skipping publication.
+- **PR**: builds all images for validation without publishing.
 - **workflow_dispatch**: optional `image` input to rebuild one image, empty =
   all.
 - **Tags**: `<VERSION>` and `<VERSION>-<run number>` — immutable-style tags,
