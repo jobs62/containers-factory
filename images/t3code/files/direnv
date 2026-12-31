@@ -1,0 +1,56 @@
+#!/opt/direnv/sh
+# t3code direnv wrapper. Shebang is a symlink to bash named `sh`: that mode
+# never processes BASH_ENV at startup (a .envrc may set it for the command)
+# and passes non-identifier environment entries (exported functions) through
+# exec.
+#
+# - Marks .envrc evaluation (_T3_DIRENV_IN_EVAL) so the evaluator shell and
+#   anything it spawns skip the startup hooks instead of loading recursively.
+# - `direnv exec DIR` children remember the selected directory
+#   (_T3_DIRENV_LOCK) and their starting directory (_T3_DIRENV_LOCK_PWD):
+#   while $PWD is unchanged and DIR differs from it, startup and prompt
+#   exports stay quiet so DIR's environment is not replaced by $PWD's. When
+#   DIR == $PWD there is nothing to protect and normal activation, including
+#   `direnv reload`, proceeds. The lock releases on the first directory
+#   change.
+unset CDPATH
+export _T3_DIRENV_IN_EVAL=1
+
+if [ "$1" = exec ] && [ "$#" -ge 3 ]; then
+    shift
+    dir=$1
+    shift
+    lock=$(cd "$dir" 2>/dev/null && pwd -P) || lock=$dir
+    lock_pwd=$(pwd -P)
+    if [ "$lock" = "$lock_pwd" ]; then
+        # Same directory: no lock, plain passthrough (still clear the mark so
+        # the command's own shells load normally).
+        exec /opt/direnv/direnv exec "$dir" /opt/direnv/sh -c '
+            unset _T3_DIRENV_IN_EVAL
+            exec "$@"
+        ' sh "$@"
+    fi
+    # exec "$@", not env: a command path containing '=' must not be parsed
+    # as an environment assignment.
+    exec /opt/direnv/direnv exec "$dir" /opt/direnv/sh -c '
+        unset _T3_DIRENV_IN_EVAL
+        export _T3_DIRENV_LOCK="$1" _T3_DIRENV_LOCK_PWD="$2"
+        shift 2
+        exec "$@"
+    ' sh "$lock" "$lock_pwd" "$@"
+fi
+
+if [ "$1" = export ] && [ -z "${_T3_DIRENV_RELOAD:-}" ] && [ -n "${_T3_DIRENV_LOCK_PWD:-}" ]; then
+    if [ "$(pwd -P)" = "$_T3_DIRENV_LOCK_PWD" ]; then
+        # Still in the starting directory: keep the environment `direnv exec`
+        # selected instead of activating $PWD's.
+        exit 0
+    fi
+    # First directory change: drop the locks and resume normal activation.
+    case "${2:-}" in
+        bash|zsh) printf 'unset _T3_DIRENV_LOCK _T3_DIRENV_LOCK_PWD\n' ;;
+        fish) printf 'set -e _T3_DIRENV_LOCK _T3_DIRENV_LOCK_PWD\n' ;;
+    esac
+fi
+
+exec /opt/direnv/direnv "$@"

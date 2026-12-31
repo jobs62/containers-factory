@@ -1,0 +1,5 @@
+# t3code: load direnv environments for every zsh, interactive or not.
+# Installed as /etc/zshenv (upstream layout) and /etc/zsh/zshenv (Debian layout).
+if [ -f /etc/direnv/hooks.sh ]; then
+    . /etc/direnv/hooks.sh
+fi
