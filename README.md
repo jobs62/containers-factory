@@ -56,4 +56,5 @@ The discovery job picks it up on the next push touching it.
 - `images/aria2` — see `images/aria2/README.md` (stock aria2c on alpine,
   successor of the lost gitea image, with RPC smoke test).
 - `images/t3code` — see `images/t3code/README.md` (headless T3 Code with OMP,
-  Alibaba Open Code Review and its ACP adapter, Codex, and GitHub CLI).
+  Alibaba Open Code Review and its ACP adapter, Codex, GitHub CLI, and
+  Nix + direnv dev environments).
